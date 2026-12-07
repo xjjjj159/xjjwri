@@ -4,4 +4,4 @@ title: 关于
 permalink: /about/
 ---
 
-随便说说
+只是随便说说
