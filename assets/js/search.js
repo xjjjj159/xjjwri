@@ -1,21 +1,9 @@
 // Panel management
 (function () {
-  // Write link points to editor on port 3000
+  // Write link points to the public editor (GitHub Pages)
   var writeLink = document.getElementById('writeLink');
   if (writeLink) {
-    var hostname = window.location.hostname;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      writeLink.href = 'http://localhost:3000';
-    } else if (hostname === '10.121.227.114') {
-      writeLink.href = 'http://10.121.227.114:3000';
-    } else if (hostname === '10.51.217.24') {
-      writeLink.href = 'http://10.51.217.24:3000';
-    } else if (hostname.indexOf('github.io') !== -1) {
-      // From GitHub Pages — default to phone-accessible IP
-      writeLink.href = 'http://10.51.217.24:3000';
-    } else {
-      writeLink.href = 'http://' + hostname + ':3000';
-    }
+    writeLink.href = '/xjjwri/editor.html';
   }
 
   var landing = document.getElementById('landing');

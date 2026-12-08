@@ -10,7 +10,7 @@ layout: default
     <button class="circle" data-panel="search" aria-label="搜索">
       <span class="circle__label">search</span>
     </button>
-    <a class="circle circle--link" href="#" id="writeLink" aria-label="编辑" target="_blank">
+    <a class="circle circle--link" href="/xjjwri/editor.html" id="writeLink" aria-label="编辑" target="_blank">
       <span class="circle__label">write</span>
     </a>
     <button class="circle" data-panel="about" aria-label="关于">
@@ -45,7 +45,8 @@ layout: default
     <button class="panel__back" onclick="closePanel()">&larr; back</button>
     <div class="about">
       <div class="about__content">
-        {{ site.data.about_content | default: "..." }}
+        {% assign about_page = site.pages | where: "name", "about.md" | first %}
+        {% if about_page %}{{ about_page.content | markdownify }}{% else %}...{% endif %}
       </div>
     </div>
   </div>
