@@ -241,7 +241,33 @@ textarea.short { min-height: 40vh; }
 
 <div class="toast" id="toast"></div>
 
+<div id="auth-overlay" style="position:fixed;inset:0;background:#faf8f5;z-index:1000;display:none;align-items:center;justify-content:center;padding:1.5rem;">
+  <div style="width:100%;max-width:300px;">
+    <div style="text-align:center;color:#4a4a4a;font-size:0.95rem;margin-bottom:1.2rem;">请输入访问密码</div>
+    <input type="password" id="auth-input" placeholder="密码" style="width:100%;border:1px solid #e8e4df;background:#fff;padding:0.8rem;font-size:1rem;color:#4a4a4a;border-radius:4px;outline:none;">
+    <button id="auth-btn" style="display:block;width:100%;padding:0.9rem;margin-top:1rem;background:#7a9a8a;color:#fff;border:none;border-radius:4px;font-size:1rem;letter-spacing:0.1em;">进入编辑器</button>
+  </div>
+</div>
+
 <script>
+// ===== 部署配置：把下面引号里的地址换成你的 Cloudflare Worker 地址 =====
+var API_BASE = 'https://xjjwri.netlify.app';
+
+// ===== 访问密码 =====
+var AUTH_KEY = localStorage.getItem('diary_key') || '';
+var authOverlay = document.getElementById('auth-overlay');
+var authInput = document.getElementById('auth-input');
+var authBtn = document.getElementById('auth-btn');
+if (AUTH_KEY) { if (authOverlay) authOverlay.style.display = 'none'; }
+else { if (authOverlay) authOverlay.style.display = 'flex'; }
+if (authBtn) authBtn.onclick = function() {
+  var v = authInput ? authInput.value.trim() : '';
+  if (!v) return;
+  AUTH_KEY = v;
+  localStorage.setItem('diary_key', v);
+  if (authOverlay) authOverlay.style.display = 'none';
+};
+
 // Explicit element references (not relying on implicit globals)
 var publishBtn = document.getElementById('publishBtn');
 var titleEl = document.getElementById('title');
@@ -288,11 +314,18 @@ async function compressImage(file) {
       canvas.width = w; canvas.height = h;
       var ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
-      canvas.toBlob(function(blob) {
-        resolve(new File([blob], file.name, { type: 'image/jpeg' }));
-      }, 'image/jpeg', 0.75);
+      resolve(canvas.toDataURL('image/jpeg', 0.75));
     };
     img.src = URL.createObjectURL(file);
+  });
+}
+
+function fileToDataURL(file) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function() { resolve(reader.result); };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
 }
 
@@ -302,10 +335,13 @@ fileInput.onchange = async function() {
     var f = files[i];
     var big = f.size > 500000;
     uploadHint.textContent = big ? '压缩上传中...' : '上传中...';
-    var compressed = big ? await compressImage(f) : f;
-    var fd = new FormData();
-    fd.append('image', compressed, compressed.name);
-    var r = await fetch('/api/upload', { method: 'POST', body: fd });
+    var dataUrl = big ? await compressImage(f) : await fileToDataURL(f);
+    var base64 = dataUrl.split(',')[1] || '';
+    var r = await fetch(API_BASE + '/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Key': AUTH_KEY },
+      body: JSON.stringify({ image: base64 })
+    });
     var d = await r.json();
     if (d.url) {
       uploadedUrls.push(d.url);
@@ -329,9 +365,9 @@ async function publish() {
     date: dateEl.value || ''
   };
   try {
-    var r = await fetch('/api/publish', {
+    var r = await fetch(API_BASE + '/api/publish', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Key': AUTH_KEY },
       body: JSON.stringify(body)
     });
     var d = await r.json();
@@ -356,8 +392,8 @@ function doSearch() {
   searchTimer = setTimeout(async function() {
     try {
       var q = searchInput.value.trim();
-      var url = q ? '/api/search?q=' + encodeURIComponent(q) : '/api/search';
-      var r = await fetch(url);
+      var url = API_BASE + (q ? '/api/search?q=' + encodeURIComponent(q) : '/api/search');
+      var r = await fetch(url, { headers: { 'X-Auth-Key': AUTH_KEY } });
       var list = await r.json();
       if (searchEmpty) searchEmpty.style.display = 'none';
       if (!list || list.length === 0) {
@@ -396,9 +432,9 @@ async function deletePost(file, ev) {
   ev.stopPropagation();
   if (!confirm('确定删除 «' + file + '» 吗？此操作不可撤销。')) return;
   try {
-    var r = await fetch('/api/delete', {
+    var r = await fetch(API_BASE + '/api/delete', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Key': AUTH_KEY },
       body: JSON.stringify({ file: file })
     });
     var d = await r.json();
@@ -412,7 +448,7 @@ async function deletePost(file, ev) {
 // About
 async function loadAbout() {
   try {
-    var r = await fetch('/api/about');
+    var r = await fetch(API_BASE + '/api/about', { headers: { 'X-Auth-Key': AUTH_KEY } });
     var d = await r.json();
     if (aboutContent) aboutContent.value = d.content || '';
   } catch (err) {}
@@ -423,9 +459,9 @@ async function saveAbout() {
   aboutSaveBtn.disabled = true;
   aboutSaveBtn.textContent = '保存中...';
   try {
-    var r = await fetch('/api/about', {
+    var r = await fetch(API_BASE + '/api/about', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Key': AUTH_KEY },
       body: JSON.stringify({ content: aboutContent ? aboutContent.value : '' })
     });
     var d = await r.json();
