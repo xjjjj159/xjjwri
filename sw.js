@@ -1,5 +1,5 @@
 // Service Worker — offline cache for diary blog
-var CACHE = 'diary-v1';
+var CACHE = 'diary-v2';
 var URLS = [
   '/xjjwri/',
   '/xjjwri/assets/css/main.css',
@@ -36,17 +36,17 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   if (url.pathname.indexOf('/api/') !== -1) return;
 
-  // Assets: cache-first
+  // Assets: network-first, fall back to cache (so updates take effect)
   if (url.pathname.match(/\.(css|js|svg|png|jpg|jpeg|gif|woff2?)$/)) {
     e.respondWith(
-      caches.match(e.request).then(function (cached) {
-        return cached || fetch(e.request).then(function (res) {
-          if (res.ok) {
-            var clone = res.clone();
-            caches.open(CACHE).then(function (cache) { cache.put(e.request, clone); });
-          }
-          return res;
-        });
+      fetch(e.request).then(function (res) {
+        if (res.ok) {
+          var clone = res.clone();
+          caches.open(CACHE).then(function (cache) { cache.put(e.request, clone); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(e.request);
       })
     );
     return;
